@@ -1,3 +1,4 @@
+from .exceptions import *
 from pathlib import Path
 
 class Board:
@@ -83,8 +84,44 @@ class Board:
         return cord
         
     def find_conflicts(self):
-        pass
-    
+        conflicts = []
+        
+        # rows
+        for r in range(9):
+            seen = set()
+            for c in range(9):
+                val = self.grid[r][c]
+                if val != 0:
+                    if val in seen:
+                        conflicts.append(f"Row {r + 1} has duplicate digit {val}.")
+                    seen.add(val)
+        
+        # cols
+        for c in range(9):
+            seen = set()
+            for r in range(9):
+                val = self.grid[r][c]
+                if val != 0:
+                    if val in seen:
+                        conflicts.append(f"Column {c + 1} has duplicate digit {val}.")
+                    seen.add(val)
+
+        for box_idx in range(9):
+            box_num = box_idx + 1
+            start_r = (box_idx // 3) * 3
+            start_c = (box_idx % 3) * 3
+            seen = set()
+
+            for r in range(start_r, start_r + 3):
+                for c in range(start_c, start_c + 3):
+                    val = self.grid[r][c]
+                    if val != 0:
+                        if val in seen:
+                            conflicts.append(f"Box {box_num} has duplicate digit {val}.")
+                        seen.add(val)
+        
+        return conflicts
+
     def copy(self):
         return Board(self.grid, self.givens)
     
