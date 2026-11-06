@@ -2,8 +2,17 @@ from pathlib import Path
 
 class Board:
     
-    def __init__(self):
-        pass
+    def __init__(self, grid=None, givens=None):
+        if grid is not None:
+            self.grid = [row[:] for row in grid]
+            if givens is not None:
+                self.givens= [row[:] for row in givens]
+            else:
+                self.givens = [[cell != 0 for cell in row] for row in grid]
+        else:
+            self.grid = [[0] * 9 for _ in range(9)]
+            self.givens = [[False] * 9 for _ in range(9)]
+
     @classmethod
     def from_file(cls, path):
         file_path = Path(path)
@@ -33,7 +42,7 @@ class Board:
                 for c in cells:
                     if c in (".", "0"):
                         row.append(0)
-                    elif c in "123456789":
+                    elif c in {"1", "2", "3", "4", "5", "6", "7", "8", "9"}:
                         row.append(int(c))
                     else:
                         raise InvalidBoardFormatError(f"Row {row_num} contains invalid character '{c}'.")   
@@ -50,21 +59,43 @@ class Board:
                     elif ch in "123456789":
                         row.append(int(ch))
                     else:
-                        raise InvalidBoardFormatError(f"Row {row_num} contains invalid character '{c}'.")
+                        raise InvalidBoardFormatError(f"Row {row_num} contains invalid character '{ch}'.")
             rows.append(row)
         
         if len(rows) != 9:
             raise InvalidBoardFormatError(f"Board has {len(rows)} rows, expected 9.")
+        
+        self.grid = rows
+        self.givens = [[cell != 0 for cell in row] for row in rows]
 
     def get(self , r , c):
-        pass
+        return self.grid[r][c]
+
     def is_given(self, r , c):
-        pass
+        return self.givens[r][c]
+
     def empty_cells(self):
-        pass
+        cord = []
+        for r in range(9):
+            for c in range(9):
+                if self.grid[r][c] == 0:
+                    cord.append((r,c))
+        return cord
+        
     def find_conflicts(self):
         pass
+    
     def copy(self):
-        pass
+        return Board(self.grid, self.givens)
+    
     def __str__(self):
-        pass
+        lines = []
+        for r in range(9):
+            if r in (3, 6):
+                lines.append("------+-------+------")
+            row_vals = [str(self.grid[r][c]) for c in range(9)]
+            g1 = " ".join(row_vals[0:3])
+            g2 = " ".join(row_vals[3:6])
+            g3 = " ".join(row_vals[6:9])
+            lines.append(f"{g1} | {g2} | {g3}")
+        return "\n".join(lines)
