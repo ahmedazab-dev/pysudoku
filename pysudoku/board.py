@@ -16,7 +16,7 @@ class Board:
 
     @classmethod
     def from_file(cls, path):
-        file_path = Path(path)
+        file_path = Path(path)  
         text = file_path.read_text()
         board = cls()
         board.from_string(text)
@@ -72,6 +72,11 @@ class Board:
     def get(self , r , c):
         return self.grid[r][c]
 
+    def set_to_board(self, r , c , value):
+        if self.givens[r][c]:
+            raise ValueError(f"Cannot change given cell at ({r}, {c}).")
+        self.grid[r][c] = value
+
     def is_given(self, r , c):
         return self.givens[r][c]
 
@@ -79,7 +84,7 @@ class Board:
         cord = []
         for r in range(9):
             for c in range(9):
-                if self.grid[r][c] == 0:
+                if self.get(r,c) == 0:
                     cord.append((r,c))
         return cord
         
@@ -130,7 +135,7 @@ class Board:
         for r in range(9):
             if r in (3, 6):
                 lines.append("------+-------+------")
-            row_vals = [str(self.grid[r][c]) for c in range(9)]
+            row_vals = [str(self.get(r,c)) for c in range(9)]
             g1 = " ".join(row_vals[0:3])
             g2 = " ".join(row_vals[3:6])
             g3 = " ".join(row_vals[6:9])
