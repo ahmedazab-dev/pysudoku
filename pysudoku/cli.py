@@ -16,12 +16,13 @@ SOLUTION = {
 
 
 def build_parser():
+    """Build the argument parser with the solve, verify and solve-n commands."""
     parser = argparse.ArgumentParser(prog="pysudoku", description="Sudoku solver")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_solve = sub.add_parser("solve", help="solve a puzzle")
     p_solve.add_argument("--file", required=True, help="path to the puzzle file")
-    p_solve.set_defaults(func=cmd_solve)
+    p_solve.set_defaults(func=cmd_solve, board_cls=Board, solver_cls=Solver)
 
     p_verify = sub.add_parser("verify", help="verify a submission against a puzzle")
     p_verify.add_argument("--puzzle", required=True, help="path to the puzzle file")
@@ -36,6 +37,7 @@ def build_parser():
 
 
 def cmd_solve(args):
+    """Load, validate and solve a puzzle file, then return the exit code."""
     print(f"[+] Loading puzzle from: {args.file}")
     
     file_path = Path(args.file)
@@ -91,6 +93,7 @@ def cmd_solve(args):
 
 
 def cmd_verify(args):
+    """Check a player's submission against a puzzle, then return the exit code."""
     print(f"[+] Verifying submission: {args.submission} against puzzle: {args.puzzle}")
     file_submission = Path(args.submission)
     file_puzzle = Path(args.puzzle)
@@ -120,6 +123,7 @@ def cmd_verify(args):
 
 
 def main(argv=None):
+    """Parse CLI arguments, run the chosen command and turn errors into exit codes."""
     args = build_parser().parse_args(argv)
     try:
         return args.func(args)

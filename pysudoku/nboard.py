@@ -6,11 +6,13 @@ from pysudoku.exceptions import *
 class NBoard(Board):
 
     def __init__(self, grid=None, givens=None):
+        """Create an NxN board and store its size and box size."""
         super().__init__(grid, givens)
         self.size = len(self.grid)
         self.box = isqrt(self.size)
 
     def from_string(self, text):
+        """Parse NxN puzzle text; the first row sets the board size."""
         rows = []
         size = None
 
@@ -52,6 +54,7 @@ class NBoard(Board):
         self.box = isqrt(size)
 
     def empty_cells(self):
+        """Return (row, col) pairs for every empty cell."""
         cord = []
         for r in range(self.size):
             for c in range(self.size):
@@ -60,6 +63,7 @@ class NBoard(Board):
         return cord
 
     def find_conflicts(self):
+        """Return messages for duplicate digits in rows, columns and boxes."""
         conflicts = []
 
         # rows
@@ -100,9 +104,11 @@ class NBoard(Board):
         return conflicts
 
     def copy(self):
+        """Return an independent copy of the board."""
         return NBoard(self.grid, self.givens)
 
     def __str__(self):
+        """Return the board as text with box dividers sized to N."""
         n = self.box
         w = len(str(self.size))             
         group_w = n * w + (n - 1)

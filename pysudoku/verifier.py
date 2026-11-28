@@ -8,10 +8,12 @@ class VerificationReport:
 class Verifier:
 
     def __init__(self, puzzle, submission):
+        """Store the original puzzle and the player's submission."""
         self.puzzle = puzzle
         self.submission = submission
 
     def verify(self):
+        """Check for changed givens, empty cells and duplicates; return a VerificationReport."""
         problems = []
         broken = False
         empty = False

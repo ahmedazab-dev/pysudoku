@@ -5,6 +5,7 @@ class NSolver(Solver):
 
     @staticmethod
     def is_valid_move(board, r, c, digit): 
+        """Return True if digit fits at (r, c) on an NxN board."""
         size, box = board.size, board.box
         box_row, box_col = box * (r // box), box * (c // box)
 
@@ -17,6 +18,7 @@ class NSolver(Solver):
         return not (in_row or in_col or in_box)
 
     def backtrack_solve(self, board):
+        """Fill empty cells of an NxN board by backtracking; return True when solved."""
         self.calls += 1
         empty_cells = board.empty_cells()
         if not empty_cells:
@@ -36,6 +38,7 @@ class NSolver(Solver):
         return False
 
     def backtrack_count(self, board, limit):
+        """Count NxN solutions by backtracking, stopping once limit is reached."""
         empty_cells = board.empty_cells()
         if not empty_cells:
             return 1

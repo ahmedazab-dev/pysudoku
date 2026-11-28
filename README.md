@@ -8,6 +8,9 @@ An object-oriented Sudoku engine in pure Python (3.10+, standard library only). 
 # Solve a puzzle and check uniqueness
 python -m pysudoku solve --file data/puzzle.txt
  
+# Solve an NxN puzzle (4x4, 9x9, 16x16, ...)
+python -m pysudoku solve-n --file data/puzzle16.txt
+
 # Verify a player's submission against the puzzle
 python -m pysudoku verify --puzzle data/puzzle.txt --submission data/player_submission.txt
  
@@ -34,6 +37,12 @@ Plain text, 9 rows of 9 cells.
 ...
 ```
  
+### NxN puzzles (`solve-n`)
+
+`solve-n` accepts any square board whose side is a perfect square (4, 9, 16, 25, ...). The first row sets the size, cells must be separated by spaces, and `0` marks an empty cell. For boards larger than 9x9 the uniqueness check is skipped.
+
+> **⚠️ Warning: large puzzles may never finish.** The solver uses plain backtracking, and the search space grows exponentially with board size. A 16x16 puzzle with many empty cells can run for hours, and 25x25 or larger puzzles are practically unsolvable with this engine. Use large boards only when most cells are already filled in.
+
 ## Results
  
 **Solve mode** reports one of:
@@ -59,12 +68,14 @@ The final status is `VALID SOLUTION`, `INCOMPLETE` (only empty cells) or `INVALI
 ```
 pysudoku/
 ├── board.py        # Board: parsing, validation, printing
+├── nboard.py       # NBoard: Board extended to NxN sizes
 ├── solver.py       # Solver: backtracking, count_solutions
+├── nsolver.py      # NSolver: Solver extended to NxN sizes
 ├── verifier.py     # Verifier + VerificationReport
 ├── exceptions.py   # SudokuError, InvalidBoardFormatError, InvalidBoardError
 └── cli.py          # argparse subcommands, all console output
 tests/              # unittest tests for board, solver, verifier
-data/               # sample puzzle, submission, multiple-solution and unsolvable boards
+data/               # sample puzzle, submission, multiple-solution, unsolvable and 16x16 boards
 ```
  
 ## Tests

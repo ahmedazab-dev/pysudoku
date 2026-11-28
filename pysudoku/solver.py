@@ -4,10 +4,12 @@ from pysudoku.board import *
 class Solver:
 
     def __init__(self, board):
+        """Wrap the board to solve and reset the recursive call counter."""
         self.board = board
         self.calls = 0 
 
     def solve(self):
+        """Return a solved copy of the board, or None if it has no solution."""
         self.calls = 0
         conflict = self.board.find_conflicts()
         if conflict:
@@ -20,6 +22,7 @@ class Solver:
         return None
     
     def count_solutions(self, limit=2):
+        """Count solutions up to limit, enough to tell unique from multiple."""
         conflicts = self.board.find_conflicts()
         if conflicts:
             raise InvalidBoardError(conflicts)
@@ -28,6 +31,7 @@ class Solver:
         return self.backtrack_count(solve_board, limit)
     
     def backtrack_solve(self, board):
+        """Fill empty cells by backtracking; return True once the board is solved."""
         
         self.calls += 1
         empty_cells = board.empty_cells()
@@ -51,6 +55,7 @@ class Solver:
 
     @staticmethod
     def is_valid_move(board, r, c, digit):
+        """Return True if digit fits at (r, c) without repeating in its row, column or box."""
         
         box_row, box_col = 3 * (r // 3), 3 * (c // 3)
  
@@ -63,6 +68,7 @@ class Solver:
         return not (in_row or in_col or in_box)
 
     def backtrack_count(self, board, limit):
+        """Count solutions by backtracking, stopping once limit is reached."""
         
         empty_cells = board.empty_cells()
         if not empty_cells:

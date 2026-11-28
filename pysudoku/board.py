@@ -5,6 +5,7 @@ from math import isqrt
 class Board:
     
     def __init__(self, grid=None, givens=None):
+        """Create a board from a grid, or an empty 9x9 board if no grid is given."""
         if grid is not None:
             self.grid = [row[:] for row in grid]
             if givens is not None:
@@ -17,6 +18,7 @@ class Board:
 
     @classmethod
     def from_file(cls, path):
+        """Load a board from a text file."""
         file_path = Path(path)  
         text = file_path.read_text()
         board = cls()
@@ -24,6 +26,7 @@ class Board:
         return board
 
     def from_string(self, text):
+        """Parse 9x9 puzzle text into the grid and mark the given cells."""
         rows = []
         for raw_line in text.splitlines():
             line = raw_line.strip()
@@ -71,17 +74,21 @@ class Board:
         self.givens = [[cell != 0 for cell in row] for row in rows]
 
     def get(self , r , c):
+        """Return the value at row r, column c."""
         return self.grid[r][c]
 
     def set_to_board(self, r , c , value):
+        """Set a cell's value; raise ValueError if the cell is a given."""
         if self.givens[r][c]:
             raise ValueError(f"Cannot change given cell at ({r}, {c}).")
         self.grid[r][c] = value
 
     def is_given(self, r , c):
+        """Return True if the cell was filled in the original puzzle."""
         return self.givens[r][c]
 
     def empty_cells(self):
+        """Return (row, col) pairs for every empty cell."""
         cord = []
         for r in range(9):
             for c in range(9):
@@ -90,6 +97,7 @@ class Board:
         return cord
         
     def find_conflicts(self):
+        """Return messages for duplicate digits in rows, columns and boxes."""
         conflicts = []
         
         # rows
@@ -129,9 +137,11 @@ class Board:
         return conflicts
 
     def copy(self):
+        """Return an independent copy of the board."""
         return Board(self.grid, self.givens)
     
     def __str__(self):
+        """Return the board as text with box dividers."""
         lines = []
         for r in range(9):
             if r in (3, 6):
