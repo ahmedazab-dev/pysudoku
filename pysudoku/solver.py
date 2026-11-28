@@ -5,8 +5,10 @@ class Solver:
 
     def __init__(self, board):
         self.board = board
+        self.calls = 0 
 
     def solve(self):
+        self.calls = 0
         conflict = self.board.find_conflicts()
         if conflict:
             raise InvalidBoardError(conflict)
@@ -18,7 +20,6 @@ class Solver:
         return None
     
     def count_solutions(self, limit=2):
-
         conflicts = self.board.find_conflicts()
         if conflicts:
             raise InvalidBoardError(conflicts)
@@ -27,7 +28,8 @@ class Solver:
         return self.backtrack_count(solve_board, limit)
     
     def backtrack_solve(self, board):
-
+        
+        self.calls += 1
         empty_cells = board.empty_cells()
         
         if not empty_cells:

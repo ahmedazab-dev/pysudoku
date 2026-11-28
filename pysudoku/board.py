@@ -1,5 +1,6 @@
 from .exceptions import *
 from pathlib import Path
+from math import isqrt
 
 class Board:
     

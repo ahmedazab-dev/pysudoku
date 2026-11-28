@@ -4,6 +4,8 @@ from pysudoku.board import Board
 from pysudoku.cli import SOLUTION
 from pysudoku.solver import Solver
 from pysudoku.exceptions import *
+from pysudoku.nboard import NBoard
+from pysudoku.nsolver import NSolver
 
 import time 
 
@@ -49,3 +51,16 @@ class TestSolver(unittest.TestCase):
         self.assertTrue(empty_before)
         Solver(board).solve()
         self.assertEqual(board.empty_cells(), empty_before)
+
+    def test_solves_16x16_puzzle(self):
+        board = NBoard.from_file(r"tests\data_test\puzzle_16.txt")
+
+        solution = NSolver(board).solve()
+
+        self.assertIsNotNone(solution)
+        self.assertEqual(solution.find_conflicts(), [])
+        self.assertEqual(solution.empty_cells(), [])
+        for r in range(board.size):
+            for c in range(board.size):
+                if board.is_given(r, c):
+                    self.assertEqual(solution.get(r, c), board.get(r, c))
