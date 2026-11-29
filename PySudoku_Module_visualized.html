@@ -1,0 +1,1014 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>PySudoku Explained</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600;700&display=swap">
+<style>
+/* Layout: graph-paper explainer. Board on the left, code on the right, the two always side by side so the eye can follow both. */
+:root {
+  --paper: #eef2f6;
+  --surface: #ffffff;
+  --ink: #142233;
+  --muted: #566578;
+  --line: #cdd6e0;
+  --accent: #1c5bd0;
+  --accent-soft: rgba(28, 91, 208, .09);
+  --cur: rgba(28, 91, 208, .16);
+  --pencil: #8794a5;
+  --hit: #13805a;
+  --hit-soft: rgba(19, 128, 90, .12);
+  --clash: #c73a2f;
+  --clash-soft: rgba(199, 58, 47, .14);
+  --warn: #9a5b00;
+  --warn-soft: rgba(214, 140, 20, .13);
+  --code-bg: #121c29;
+  --code-fg: #d8e1ec;
+  --code-dim: #6f8197;
+  --code-kw: #8fb6ff;
+  --code-str: #9fd8b0;
+  --code-num: #f2b36b;
+  --code-fn: #e6c8ff;
+  --code-hl: rgba(110, 160, 255, .2);
+  --code-hl-edge: #6ea2ff;
+
+  --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0d131b; --surface: #141c27; --ink: #e5ebf2; --muted: #95a3b4; --line: #27384b;
+    --accent: #77a7ff; --accent-soft: rgba(119, 167, 255, .1); --cur: rgba(119, 167, 255, .2);
+    --pencil: #6f7f93; --hit: #4cc98f; --hit-soft: rgba(76, 201, 143, .13);
+    --clash: #ff7468; --clash-soft: rgba(255, 116, 104, .16); --warn: #f2b14a; --warn-soft: rgba(242, 177, 74, .12);
+    --code-bg: #0a1018; --code-fg: #d8e1ec; --code-dim: #66788e; --code-kw: #8fb6ff; --code-str: #9fd8b0;
+    --code-num: #f2b36b; --code-fn: #e6c8ff; --code-hl: rgba(110, 160, 255, .18); --code-hl-edge: #6ea2ff;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0d131b; --surface: #141c27; --ink: #e5ebf2; --muted: #95a3b4; --line: #27384b;
+  --accent: #77a7ff; --accent-soft: rgba(119, 167, 255, .1); --cur: rgba(119, 167, 255, .2);
+  --pencil: #6f7f93; --hit: #4cc98f; --hit-soft: rgba(76, 201, 143, .13);
+  --clash: #ff7468; --clash-soft: rgba(255, 116, 104, .16); --warn: #f2b14a; --warn-soft: rgba(242, 177, 74, .12);
+  --code-bg: #0a1018; --code-fg: #d8e1ec; --code-dim: #66788e; --code-kw: #8fb6ff; --code-str: #9fd8b0;
+  --code-num: #f2b36b; --code-fn: #e6c8ff; --code-hl: rgba(110, 160, 255, .18); --code-hl-edge: #6ea2ff;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font: 16px/1.6 var(--body);
+  background-image:
+    linear-gradient(var(--accent-soft) 1px, transparent 1px),
+    linear-gradient(90deg, var(--accent-soft) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+.wrap {
+  max-width: 1180px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; line-height: 1.1; }
+h2 { font-size: clamp(28px, 4vw, 42px); font-weight: 800; letter-spacing: -.02em; }
+h3 { font-size: 20px; font-weight: 700; }
+p { margin: 0; }
+code, .mono { font-family: var(--mono); font-size: .88em; }
+p code, li code, td code { background: var(--accent-soft); padding: 1px 5px; border-radius: 4px; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* nav */
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+nav.top {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+}
+nav.top .wrap { display: flex; gap: 6px 18px; align-items: center; padding-block: 10px; overflow-x: auto; white-space: nowrap; }
+nav.top b { font-family: var(--display); font-weight: 800; margin-right: 8px; }
+nav.top a { color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 500; }
+nav.top a:hover { color: var(--accent); }
+
+/* hero */
+.hero { padding-block: clamp(48px, 9vw, 110px) clamp(40px, 7vw, 80px); }
+.hero .wrap { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 48px; align-items: center; }
+.eyebrow { font: 600 12px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+.hero h1 { font-size: clamp(64px, 12vw, 148px); font-weight: 800; letter-spacing: -.045em; margin-block: 14px 10px; }
+.hero h1 span { color: var(--accent); }
+.byline { font-size: clamp(18px, 2.2vw, 22px); color: var(--muted); }
+.byline strong { color: var(--ink); font-weight: 600; }
+.lede { margin-top: 22px; max-width: 56ch; font-size: 18px; color: var(--ink); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+.chip { font: 500 13px/1 var(--mono); padding: 8px 11px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--muted); }
+.hero-cta { margin-top: 28px; display: flex; gap: 12px; flex-wrap: wrap; }
+.btn {
+  font: 600 14px/1 var(--body); padding: 11px 16px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink); text-decoration: none;
+  display: inline-flex; gap: 8px; align-items: center;
+}
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn.primary { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+.btn.primary:hover { color: var(--surface); filter: brightness(1.08); }
+.btn:disabled { opacity: .45; cursor: default; }
+.hero-grid { width: min(100%, 400px); justify-self: center; }
+
+/* sections */
+section.block { padding-block: 72px; border-top: 1px solid var(--line); }
+.sec-head { display: grid; gap: 12px; max-width: 760px; margin-bottom: 32px; }
+.sec-head p { color: var(--muted); font-size: 17px; }
+.prose { display: grid; gap: 14px; max-width: 68ch; }
+.prose p, .prose li { color: var(--ink); }
+.prose ul, .prose ol { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
+
+/* board */
+.board {
+  display: grid; grid-template-columns: repeat(9, 1fr); aspect-ratio: 1; width: 100%; max-width: 100%;
+  border: 2.5px solid var(--ink); background: var(--surface); border-radius: 4px; overflow: hidden;
+  transition: border-color .3s;
+}
+.board.solved { border-color: var(--hit); box-shadow: 0 0 0 4px var(--hit-soft); }
+.cell {
+  display: grid; place-items: center; font: 600 clamp(14px, 2.4vw, 21px)/1 var(--mono);
+  border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--accent);
+  font-variant-numeric: tabular-nums; position: relative;
+}
+.cell.br { border-right: 2.5px solid var(--ink); }
+.cell.bb { border-bottom: 2.5px solid var(--ink); }
+.cell.er { border-right: none; }
+.cell.eb { border-bottom: none; }
+.cell.given { color: var(--ink); font-weight: 700; }
+.cell.peer { background: var(--accent-soft); }
+.cell.cur { background: var(--cur); box-shadow: inset 0 0 0 2px var(--accent); }
+.cell.try { color: var(--pencil); font-style: italic; }
+.cell.clash { background: var(--clash-soft); color: var(--clash); box-shadow: inset 0 0 0 2px var(--clash); }
+.cell.fail { background: var(--clash-soft); box-shadow: inset 0 0 0 2px var(--clash); }
+.cell.ok { box-shadow: inset 0 0 0 2px var(--hit); background: var(--hit-soft); }
+.hero-grid .cell { font-size: clamp(13px, 2.3vw, 20px); }
+.hero-grid .cell.fill { color: var(--accent); opacity: .55; font-weight: 500; }
+
+/* visualizer */
+.viz { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.viz-bar {
+  display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.viz-bar label { font: 600 11px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.viz-bar select, .viz-bar input[type=range] { font: 500 14px var(--body); }
+.viz-bar select { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); max-width: 100%; }
+.viz-bar .grp { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; min-width: 0; }
+.viz-bar .spacer { flex: 1; }
+.speed-label { font: 500 13px var(--mono); color: var(--ink); min-width: 11ch; }
+.viz-body { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: 24px; padding: 20px; }
+.viz-left, .viz-right { display: grid; gap: 16px; align-content: start; min-width: 0; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.stat { border: 1px solid var(--line); border-radius: 8px; padding: 10px; background: var(--paper); min-width: 0; }
+.stat .k { font: 600 10px/1.2 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.stat .v { font: 700 20px/1.2 var(--mono); font-variant-numeric: tabular-nums; margin-top: 4px; overflow-wrap: anywhere; }
+.stat.big .v { color: var(--accent); }
+.narr {
+  border-radius: 8px; padding: 12px 14px; background: var(--accent-soft); border: 1px solid var(--line);
+  font-size: 15px; min-height: 3.6em;
+}
+.narr.good { background: var(--hit-soft); }
+.narr.bad { background: var(--clash-soft); }
+.narr .step { font: 600 11px var(--mono); color: var(--muted); letter-spacing: .06em; text-transform: uppercase; display: block; margin-bottom: 2px; }
+.code {
+  background: var(--code-bg); color: var(--code-fg); border-radius: 10px; padding: 12px 0;
+  font: 13px/1.65 var(--mono); overflow-x: auto;
+}
+.code .ln { display: block; padding: 0 16px 0 0; white-space: pre; border-left: 3px solid transparent; min-width: max-content; }
+.code .ln::before { content: attr(data-n); display: inline-block; width: 3.2ch; margin-right: 1.4ch; text-align: right; color: var(--code-dim); }
+.code .ln.on { background: var(--code-hl); border-left-color: var(--code-hl-edge); }
+.code .kw { color: var(--code-kw); }
+.code .str { color: var(--code-str); }
+.code .num { color: var(--code-num); }
+.code .fn { color: var(--code-fn); }
+.code .self { color: var(--code-kw); font-style: italic; }
+.code .cm { color: var(--code-dim); }
+.code-head { display: flex; justify-content: space-between; gap: 12px; font: 500 12px var(--mono); color: var(--muted); margin-bottom: -8px; flex-wrap: wrap; }
+.stack { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.stack-h { display: flex; justify-content: space-between; padding: 8px 12px; background: var(--paper); font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); }
+.frame { display: grid; grid-template-columns: 7ch minmax(0, 1fr) auto; gap: 10px; padding: 6px 12px; font: 13px/1.4 var(--mono); border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.frame:last-child { border-bottom: none; }
+.frame:first-of-type { background: var(--accent-soft); font-weight: 600; }
+.frame .d { color: var(--muted); }
+.frame .t { color: var(--accent); }
+.frame.more { color: var(--muted); grid-template-columns: 1fr; font-style: italic; }
+.found { display: grid; gap: 8px; }
+.found-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.mini { display: grid; grid-template-columns: repeat(9, 1fr); width: 140px; border: 1.5px solid var(--hit); font: 600 9px/1.5 var(--mono); text-align: center; background: var(--surface); }
+.mini span.g { color: var(--ink); }
+.mini span { color: var(--hit); }
+.mini-empty { width: 140px; aspect-ratio: 1.15; border: 1.5px dashed var(--line); display: grid; place-items: center; color: var(--muted); font: 12px var(--mono); text-align: center; padding: 8px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted); }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 5px; }
+
+/* explain blocks */
+.explain { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-top: 28px; }
+.explain > div { display: grid; gap: 8px; align-content: start; }
+.explain h3 { font-size: 17px; }
+.explain p { color: var(--muted); font-size: 15px; }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; margin-top: 28px; align-items: start; }
+
+/* modules */
+.mods { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.mod { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 20px; display: grid; gap: 12px; align-content: start; min-width: 0; }
+.mod-h { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.mod-h .file { font: 600 13px var(--mono); color: var(--accent); }
+.mod p { color: var(--muted); font-size: 15px; }
+.fns { display: grid; gap: 0; border-top: 1px solid var(--line); }
+.fns div { display: grid; grid-template-columns: minmax(0, 15ch) minmax(0, 1fr); gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.fns code { background: none; padding: 0; color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+.fns span { color: var(--muted); }
+.tag { font: 600 11px var(--mono); padding: 3px 7px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); }
+
+/* pipeline */
+.pipe { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; margin-bottom: 36px; }
+.pipe .st { flex: 1 1 150px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px; display: grid; gap: 4px; position: relative; min-width: 0; }
+.pipe .st b { font: 600 13px var(--mono); color: var(--ink); overflow-wrap: anywhere; }
+.pipe .st span { font-size: 13px; color: var(--muted); }
+.pipe .st .n { font: 700 11px var(--mono); color: var(--accent); }
+.pipe .st.stop { border-color: var(--clash); }
+
+/* terminal + tables */
+.term { background: var(--code-bg); color: var(--code-fg); border-radius: 10px; padding: 16px 18px; font: 13px/1.55 var(--mono); overflow-x: auto; white-space: pre; margin: 0; }
+.term .p { color: var(--code-dim); }
+.term .ok { color: var(--code-str); }
+.term .er { color: #ff8f85; }
+.tbl-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: var(--paper); }
+tr:last-child td { border-bottom: none; }
+td.file { font: 600 13px var(--mono); color: var(--accent); white-space: nowrap; }
+td .mono { color: var(--ink); }
+.pill { font: 600 12px var(--mono); padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.pill.g { background: var(--hit-soft); color: var(--hit); }
+.pill.r { background: var(--clash-soft); color: var(--clash); }
+.pill.y { background: var(--warn-soft); color: var(--warn); }
+
+/* warning */
+.warn {
+  border: 1.5px solid var(--warn); background: var(--warn-soft); border-radius: 12px; padding: 22px 24px;
+  display: grid; gap: 10px; max-width: 860px;
+}
+.warn h3 { color: var(--warn); }
+.scale { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-block: 28px; }
+.scale > div { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: grid; gap: 4px; }
+.scale .sz { font: 800 30px var(--display); }
+.scale .meta { font: 13px var(--mono); color: var(--muted); }
+.scale .verdict { margin-top: 8px; }
+footer { padding-block: 48px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+
+@media (max-width: 960px) {
+  .hero .wrap, .viz-body, .split { grid-template-columns: minmax(0, 1fr); }
+  .viz-left { max-width: 460px; width: 100%; justify-self: center; }
+  .explain, .mods, .scale { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 520px) {
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .viz-body { padding: 14px; }
+  .fns div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  section.block { padding-block: 52px; }
+}
+</style>
+
+<nav class="top" aria-label="Sections">
+  <div class="wrap">
+    <b>PySudoku</b>
+    <a href="#solver">Solver</a>
+    <a href="#count">count_solutions</a>
+    <a href="#modules">Modules</a>
+    <a href="#cli">CLI</a>
+    <a href="#tests">Tests</a>
+    <a href="#limits">Limits</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div>
+      <div class="eyebrow">Object-oriented Sudoku engine · Python 3.10+</div>
+      <h1>Py<span>Sudoku</span></h1>
+      <p class="byline">Created by <strong>Ahmed Azab</strong></p>
+      <p class="lede">PySudoku reads puzzles from text files, rejects broken boards, solves them with a hand-written backtracking search, tells you whether the answer is unique, and grades a player's submission. It uses only the standard library.</p>
+      <div class="chips">
+        <span class="chip">pure Python</span>
+        <span class="chip">no dependencies</span>
+        <span class="chip">9×9 and N×N</span>
+        <span class="chip">3 CLI commands</span>
+        <span class="chip">14 unit tests</span>
+      </div>
+      <div class="hero-cta">
+        <a class="btn primary" href="#solver">Watch it solve</a>
+        <a class="btn" href="#modules">How it's built</a>
+      </div>
+    </div>
+    <div class="hero-grid" aria-label="The sample puzzle with its solution filled in"><div class="board" id="heroBoard"></div></div>
+  </div>
+</header>
+
+<section class="block" id="solver">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="eyebrow">Solver.backtrack_solve</div>
+      <h2>Watch the solver think</h2>
+      <p>This runs the same algorithm as <code>solver.py</code>, translated line for line into JavaScript. Every step lights up the Python line that does it, and the call stack on the right shows each recursive call that is still open.</p>
+    </div>
+    <div id="vizSolve"></div>
+
+    <div class="explain">
+      <div>
+        <h3>1. Pick the first empty cell</h3>
+        <p><code>empty_cells()</code> scans the grid row by row and the solver takes the first gap. It doesn't look for the easiest cell, which keeps the code short but makes the search tree larger.</p>
+      </div>
+      <div>
+        <h3>2. Try 1 to 9 in order</h3>
+        <p><code>is_valid_move</code> checks the cell's row, column and 3×3 box. If the digit is already there it's skipped. If not, it's written in and the function calls itself to fill the next gap.</p>
+      </div>
+      <div>
+        <h3>3. Undo on a dead end</h3>
+        <p>When a deeper call returns <code>False</code>, the digit is erased with <code>set_to_board(r, c, 0)</code> and the loop moves on. If no digit fits, this call returns <code>False</code> to its caller.</p>
+      </div>
+    </div>
+
+    <div class="split">
+      <div class="prose">
+        <h3>Why the call count matters</h3>
+        <p>Every call adds one to <code>self.calls</code>, which the CLI prints as <em>Recursive calls</em>. On the sample puzzle the solver needs <strong>4,209</strong> calls to fill 51 cells. On <code>data/puzzle.txt</code> it needs <strong>165,796</strong> calls to fill 57 cells. Six extra blanks cost about 40 times more work, because every wrong guess near the top of the tree is explored all the way down before it's undone.</p>
+        <p>The solver works on <code>self.board.copy()</code>, so the board you loaded is never changed. A unit test checks this.</p>
+      </div>
+      <div>
+        <div class="code-head"><span>solver.py</span><span>@staticmethod</span></div>
+        <pre class="code" data-snippet="valid"></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="count">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="eyebrow">Solver.count_solutions</div>
+      <h2>Proving a puzzle has one answer</h2>
+      <p>Finding one solution isn't enough. A proper Sudoku has exactly one solution. <code>count_solutions</code> keeps searching after the first full grid and stops as soon as it finds a second one.</p>
+    </div>
+    <div id="vizCount"></div>
+
+    <div class="split">
+      <div class="prose">
+        <h3>How it stops early</h3>
+        <ol>
+          <li>When the board has no gaps, the call returns <code>1</code> instead of <code>True</code>. The search doesn't stop there.</li>
+          <li>Each parent adds the result to its own <code>count</code> and keeps trying digits.</li>
+          <li>It passes <code>limit - count</code> down, so a deeper call knows how many more solutions are still wanted.</li>
+          <li>As soon as <code>count &gt;= limit</code>, every level breaks out of its loop and the search ends.</li>
+        </ol>
+        <p>Two solutions are enough to tell "unique" from "multiple". Counting them all would be hopeless: an empty board has about 6.7 × 10<sup>21</sup> solutions.</p>
+        <p><strong>Try the unique puzzle above.</strong> Proving uniqueness is the slow case. The search finds one solution and then has to check every other branch before it can say no second solution exists.</p>
+      </div>
+      <div class="prose">
+        <div class="code-head"><span>solver.py</span><span>entry point</span></div>
+        <pre class="code" data-snippet="countEntry"></pre>
+        <p style="color:var(--muted);font-size:15px">In the CLI, <code>count_solutions()</code> runs after the timer stops, and <code>backtrack_count</code> doesn't add to <code>self.calls</code>. So the printed time and call count cover <code>solve()</code> only. Boards larger than 9×9 skip this step entirely.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="modules">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="eyebrow">Architecture</div>
+      <h2>What happens on <code style="font-size:.8em;background:none;padding:0">python -m pysudoku solve</code></h2>
+      <p>Each step lives in its own class. The CLI is the only place that prints anything; every other module returns data or raises an exception.</p>
+    </div>
+
+    <div class="pipe">
+      <div class="st"><span class="n">1</span><b>__main__.py</b><span>calls <code>main()</code> and exits with its return code</span></div>
+      <div class="st"><span class="n">2</span><b>cli.build_parser</b><span>picks the command and board/solver classes</span></div>
+      <div class="st"><span class="n">3</span><b>Board.from_file</b><span>parses text, may raise <code>InvalidBoardFormatError</code></span></div>
+      <div class="st stop"><span class="n">4</span><b>find_conflicts</b><span>duplicates stop here with exit code 1</span></div>
+      <div class="st"><span class="n">5</span><b>Solver.solve</b><span>backtracking on a copy, timed</span></div>
+      <div class="st"><span class="n">6</span><b>count_solutions</b><span>unique or multiple (9×9 only)</span></div>
+    </div>
+
+    <div class="mods">
+      <article class="mod">
+        <div class="mod-h"><h3>Board</h3><span class="file">board.py</span></div>
+        <p>Holds a 9×9 <code>grid</code> of ints (0 = empty) and a matching <code>givens</code> mask of the original clues. It parses, checks and prints itself.</p>
+        <div class="fns">
+          <div><code>from_file</code><span>Classmethod: load a board from a text file.</span></div>
+          <div><code>from_string</code><span>Accepts <code>0</code> or <code>.</code>, spaced or compact rows, ignores <code>| - +</code> and <code>#</code> comments.</span></div>
+          <div><code>get / is_given</code><span>Read a cell, or ask whether it was a clue.</span></div>
+          <div><code>set_to_board</code><span>Write a cell; raises <code>ValueError</code> on a given.</span></div>
+          <div><code>empty_cells</code><span>(row, col) of every gap, in reading order.</span></div>
+          <div><code>find_conflicts</code><span>Messages for duplicates in rows, then columns, then boxes.</span></div>
+          <div><code>copy / __str__</code><span>Independent copy; text grid with box dividers.</span></div>
+        </div>
+      </article>
+      <article class="mod">
+        <div class="mod-h"><h3>NBoard <span class="tag">extends Board</span></h3><span class="file">nboard.py</span></div>
+        <p>The same idea for any N×N board where N is a perfect square: 4, 9, 16, 25. It adds <code>size</code> and <code>box = isqrt(size)</code>.</p>
+        <div class="fns">
+          <div><code>from_string</code><span>The first row sets N; every row must match. Values 0 to N, space-separated.</span></div>
+          <div><code>find_conflicts</code><span>Same checks, with box size taken from <code>self.box</code>.</span></div>
+          <div><code>__str__</code><span>Pads columns so two-digit values line up.</span></div>
+          <div><code>empty_cells / copy</code><span>Loop over <code>size</code> instead of 9; copy keeps the NBoard type.</span></div>
+        </div>
+      </article>
+      <article class="mod">
+        <div class="mod-h"><h3>Solver and NSolver</h3><span class="file">solver.py · nsolver.py</span></div>
+        <p><code>Solver</code> holds the board and a <code>calls</code> counter. <code>NSolver</code> overrides only the three methods that hard-code 9. It inherits <code>solve</code> and <code>count_solutions</code> unchanged.</p>
+        <div class="fns">
+          <div><code>solve</code><span>Rejects conflicts, solves a copy, returns it or <code>None</code>.</span></div>
+          <div><code>count_solutions</code><span>Counts up to <code>limit=2</code>: 0, 1 or 2.</span></div>
+          <div><code>backtrack_solve</code><span>The recursive search shown above.</span></div>
+          <div><code>backtrack_count</code><span>Same search, but counts instead of stopping.</span></div>
+          <div><code>is_valid_move</code><span>Static: does the digit clash with row, column or box?</span></div>
+        </div>
+      </article>
+      <article class="mod">
+        <div class="mod-h"><h3>Verifier</h3><span class="file">verifier.py</span></div>
+        <p>Grades a player's grid against the puzzle and returns a <code>VerificationReport(status, problems)</code> dataclass.</p>
+        <div class="fns">
+          <div><code>1. givens</code><span>Any clue the player changed makes it <span class="pill r">INVALID SOLUTION</span>.</span></div>
+          <div><code>2. empty</code><span>Blank cells alone give <span class="pill y">INCOMPLETE</span>.</span></div>
+          <div><code>3. duplicates</code><span>Reuses <code>find_conflicts</code>; any hit is invalid.</span></div>
+          <div><code>otherwise</code><span><span class="pill g">VALID SOLUTION</span> with an empty problem list.</span></div>
+        </div>
+      </article>
+      <article class="mod">
+        <div class="mod-h"><h3>Exceptions</h3><span class="file">exceptions.py</span></div>
+        <p>One base class so callers can catch every Sudoku error with a single <code>except SudokuError</code>.</p>
+        <div class="fns">
+          <div><code>SudokuError</code><span>Base for all errors in the package.</span></div>
+          <div><code>InvalidBoardFormat&shy;Error</code><span>The file isn't a readable board: wrong row count, a letter, a 10.</span></div>
+          <div><code>InvalidBoardError</code><span>The board reads fine but repeats a digit. Carries <code>.conflicts</code>.</span></div>
+        </div>
+      </article>
+      <article class="mod">
+        <div class="mod-h"><h3>CLI</h3><span class="file">cli.py · __main__.py</span></div>
+        <p>All console output lives here. <code>solve</code> and <code>solve-n</code> share one function, <code>cmd_solve</code>. Each subparser passes in the board and solver classes to use, so adding N×N support didn't need a second solve command body.</p>
+        <div class="fns">
+          <div><code>build_parser</code><span>Three subcommands, each bound to a handler.</span></div>
+          <div><code>cmd_solve</code><span>Load, validate, solve, time, analyse.</span></div>
+          <div><code>cmd_verify</code><span>Load two boards and print the report.</span></div>
+          <div><code>main</code><span>Turns exceptions into exit codes 1 and 2.</span></div>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="cli">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="eyebrow">Command line</div>
+      <h2>Three commands, three exit codes</h2>
+      <p>The output below is real, copied from running the CLI on the test puzzles.</p>
+    </div>
+    <div class="tbl-wrap" style="margin-bottom:24px">
+      <table>
+        <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">solve --file PATH</td><td>Solves a 9×9 puzzle, then checks whether the solution is unique.</td></tr>
+          <tr><td class="mono">solve-n --file PATH</td><td>Solves any N×N puzzle (4×4, 9×9, 16×16…). Skips the uniqueness check above 9×9.</td></tr>
+          <tr><td class="mono">verify --puzzle P --submission S</td><td>Grades a player's grid against the original puzzle.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="split" style="margin-top:0">
+      <pre class="term"><span class="p">$</span> python -m pysudoku solve --file tests/data_test/puzzle.txt
+[+] Loading puzzle from: tests/data_test/puzzle.txt
+[+] Validating board configuration... <span class="ok">OK</span>
+[+] Running Sudoku solver...
+
+=== SOLUTION FOUND ===
+5 3 4 | 6 7 8 | 9 1 2
+6 7 2 | 1 9 5 | 3 4 8
+1 9 8 | 3 4 2 | 5 6 7
+------+-------+------
+8 5 9 | 7 6 1 | 4 2 3
+4 2 6 | 8 5 3 | 7 9 1
+7 1 3 | 9 2 4 | 8 5 6
+------+-------+------
+9 6 1 | 5 3 7 | 2 8 4
+2 8 7 | 4 1 9 | 6 3 5
+3 4 5 | 2 8 6 | 1 7 9
+
+[+] Solution analysis: <span class="ok">UNIQUE SOLUTION</span> (exactly 1 solution exists).  (0.115 seconds)
+[+] Recursive calls: 4,209</pre>
+      <div style="display:grid;gap:18px;min-width:0">
+        <pre class="term"><span class="p">$</span> python -m pysudoku verify --puzzle tests/data_test/puzzle.txt \
+    --submission tests/data_test/puzzle_change_given.txt
+
+=== VERIFICATION RESULT ===
+Status: <span class="er">INVALID SOLUTION</span>
+Problems found (4):
+  - Given at row 1, column 1 was changed from 5 to 3.
+  - Row 1 has duplicate digit 3.
+  - Column 1 has duplicate digit 3.
+  - Box 1 has duplicate digit 3.</pre>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Exit code</th><th>Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><span class="pill g">0</span></td><td>Solved, or the submission is valid.</td></tr>
+              <tr><td><span class="pill r">1</span></td><td>Bad board format, duplicate digits, no solution, or a failed verification.</td></tr>
+              <tr><td><span class="pill y">2</span></td><td>Missing file or bad arguments.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="tests">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="eyebrow">unittest · 14 tests</div>
+      <h2>What the tests prove</h2>
+      <p>Run them all with <code>python -m unittest discover -s tests -v</code>. Each test loads a small fixture from <code>tests/data_test/</code>. The 16×16 solve takes up most of the roughly 17 seconds the suite needs.</p>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>File</th><th>Test</th><th>Checks that…</th></tr></thead>
+        <tbody>
+          <tr><td class="file">test_board.py</td><td class="mono">dotted_format_same_grid_as_sample</td><td><code>.</code> and <code>0</code> parse to the same grid.</td></tr>
+          <tr><td class="file"></td><td class="mono">extra_5_at_row1_and_row4</td><td><code>find_conflicts</code> reports exactly the expected row, column and box messages.</td></tr>
+          <tr><td class="file"></td><td class="mono">eight_rows_only</td><td>A board with 8 rows raises <code>InvalidBoardFormatError</code>.</td></tr>
+          <tr><td class="file"></td><td class="mono">letter_x_test</td><td>A letter in the grid raises <code>InvalidBoardFormatError</code>.</td></tr>
+          <tr><td class="file">test_solver.py</td><td class="mono">puzzle_unique_solution</td><td>The sample solves to the known answer and is reported unique.</td></tr>
+          <tr><td class="file"></td><td class="mono">puzzle_has_multiple_solutions</td><td>A puzzle missing one clue is reported as multiple.</td></tr>
+          <tr><td class="file"></td><td class="mono">valid_board_but_no_solution</td><td>A board with no duplicates can still have no solution.</td></tr>
+          <tr><td class="file"></td><td class="mono">empty_board_…_under_a_second</td><td>An empty board is solved and found ambiguous in under 1 s.</td></tr>
+          <tr><td class="file"></td><td class="mono">solve_does_not_modify_original_board</td><td>The input board still has all its gaps after solving.</td></tr>
+          <tr><td class="file"></td><td class="mono">solves_16x16_puzzle</td><td>NSolver fills a 16×16 board with no conflicts and keeps every given.</td></tr>
+          <tr><td class="file">test_verifier.py</td><td class="mono">correct_solution_is_valid</td><td>The right answer gives <span class="pill g">VALID SOLUTION</span> and no problems.</td></tr>
+          <tr><td class="file"></td><td class="mono">submission_is_invalid</td><td>A wrong grid gives <span class="pill r">INVALID SOLUTION</span>.</td></tr>
+          <tr><td class="file"></td><td class="mono">one_blank_cell_is_incomplete</td><td>One gap gives <span class="pill y">INCOMPLETE</span>.</td></tr>
+          <tr><td class="file"></td><td class="mono">changed_given_is_invalid</td><td>The first problem names the changed clue exactly.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="limits">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="eyebrow">Limits</div>
+      <h2>Bigger boards get slow fast</h2>
+    </div>
+    <div class="warn" role="note">
+      <h3>Large puzzles may never finish</h3>
+      <p>The solver uses plain backtracking, and the search space grows exponentially with board size. A 16×16 puzzle with many empty cells can run for hours, and 25×25 or larger puzzles are practically unsolvable with this engine. Use large boards only when most cells are already filled in.</p>
+    </div>
+    <div class="scale">
+      <div><span class="sz">9×9</span><span class="meta">81 cells · up to 9 choices each</span><span class="verdict"><span class="pill g">Fast</span></span><p style="color:var(--muted);font-size:14px;margin-top:6px">Fractions of a second to a few seconds.</p></div>
+      <div><span class="sz">16×16</span><span class="meta">256 cells · up to 16 choices each</span><span class="verdict"><span class="pill y">Depends</span></span><p style="color:var(--muted);font-size:14px;margin-top:6px">Fine when well filled; can run for hours when sparse.</p></div>
+      <div><span class="sz">25×25</span><span class="meta">625 cells · up to 25 choices each</span><span class="verdict"><span class="pill r">Impractical</span></span><p style="color:var(--muted);font-size:14px;margin-top:6px">Expect it not to finish.</p></div>
+    </div>
+    <div class="prose">
+      <h3>What would make it faster</h3>
+      <ul>
+        <li><strong>Choose the most constrained cell.</strong> Fill the gap with the fewest legal digits first instead of the first gap in reading order. This alone usually cuts the call count by orders of magnitude.</li>
+        <li><strong>Track candidates.</strong> Keep a set or bitmask of used digits per row, column and box, so a validity check is one lookup instead of a scan.</li>
+        <li><strong>Stop rescanning.</strong> Every call runs <code>empty_cells()</code> over the whole board. Passing the remaining gaps down the recursion avoids that.</li>
+        <li><strong>Fill forced cells first.</strong> Cells with only one legal digit can be filled before guessing at all.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">PySudoku · created by Ahmed Azab · pure Python, standard library only</div>
+</footer>
+
+<script>
+(() => {
+  "use strict";
+
+  /* ---------- puzzles ---------- */
+  const PUZZLES = {
+    classic: { label: "Sample puzzle · 51 gaps", file: "tests/data_test/puzzle.txt",
+      grid: "530070000600195000098000060800060003400803001700020006060000280000419005000080079" },
+    hard: { label: "data/puzzle.txt · 57 gaps", file: "data/puzzle.txt",
+      grid: "400800007000400060206007090050000000090000100002908700000000301009270080100004000" },
+    multi: { label: "Multi-solution · 53 gaps", file: "tests/data_test/puzzle _multisolution.txt",
+      grid: "000070000600195000098000060800060003400803001700020006060000280000419005000080079" }
+  };
+  const SOLVED_CLASSIC = "534678912672195348198342567859761423426853791713924856961537284287419635345286179";
+
+  /* ---------- python source shown in the panels ---------- */
+  const SOLVE_CODE = [
+    "def backtrack_solve(self, board):",
+    '    """Fill empty cells by backtracking; return True once the board is solved."""',
+    "    self.calls += 1",
+    "    empty_cells = board.empty_cells()",
+    "    if not empty_cells:",
+    "        return True",
+    "    r, c = empty_cells[0]",
+    "    for num in range(1, 10):",
+    "        if self.is_valid_move(board, r, c, num):",
+    "            board.set_to_board(r, c, num)",
+    "            if self.backtrack_solve(board):",
+    "                return True",
+    "            board.set_to_board(r, c, 0)",
+    "    return False"
+  ];
+  const COUNT_CODE = [
+    "def backtrack_count(self, board, limit):",
+    '    """Count solutions by backtracking, stopping once limit is reached."""',
+    "    empty_cells = board.empty_cells()",
+    "    if not empty_cells:",
+    "        return 1",
+    "    r, c = empty_cells[0]",
+    "    count = 0",
+    "    for digit in range(1, 10):",
+    "        if self.is_valid_move(board, r, c, digit):",
+    "            board.set_to_board(r, c, digit)",
+    "            count += self.backtrack_count(board, limit - count)",
+    "            board.set_to_board(r, c, 0)",
+    "            if count >= limit:",
+    "                break",
+    "    return count"
+  ];
+  const SNIPPETS = {
+    valid: [
+      "def is_valid_move(board, r, c, digit):",
+      '    """Return True if digit fits at (r, c) without repeating in its row, column or box."""',
+      "    box_row, box_col = 3 * (r // 3), 3 * (c // 3)",
+      "    in_row = any(board.get(r, i) == digit for i in range(9))",
+      "    in_col = any(board.get(i, c) == digit for i in range(9))",
+      "    in_box = any(board.get(i, j) == digit",
+      "             for i in range(box_row, box_row + 3)",
+      "             for j in range(box_col, box_col + 3))",
+      "    return not (in_row or in_col or in_box)"
+    ],
+    countEntry: [
+      "def count_solutions(self, limit=2):",
+      '    """Count solutions up to limit, enough to tell unique from multiple."""',
+      "    conflicts = self.board.find_conflicts()",
+      "    if conflicts:",
+      "        raise InvalidBoardError(conflicts)",
+      "    solve_board = self.board.copy()",
+      "    return self.backtrack_count(solve_board, limit)"
+    ]
+  };
+
+  /* ---------- tiny python highlighter ---------- */
+  const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const TOK = /("""[\s\S]*?"""|"[^"]*")|\b(def|if|not|return|for|in|or|and|True|False|None|break|raise)\b|\b(self)\b|\b(\d+)\b|([A-Za-z_]\w*)(?=\()|(#.*$)/g;
+  function hl(line) {
+    let out = "", last = 0, m;
+    TOK.lastIndex = 0;
+    while ((m = TOK.exec(line))) {
+      out += esc(line.slice(last, m.index));
+      const cls = m[1] ? "str" : m[2] ? "kw" : m[3] ? "self" : m[4] ? "num" : m[5] ? "fn" : "cm";
+      out += `<span class="${cls}">${esc(m[0])}</span>`;
+      last = TOK.lastIndex;
+    }
+    return out + esc(line.slice(last));
+  }
+  function codeHTML(lines) {
+    return lines.map((l, i) => `<span class="ln" data-n="${i + 1}">${hl(l) || " "}</span>`).join("");
+  }
+  document.querySelectorAll("pre[data-snippet]").forEach(p => { p.innerHTML = codeHTML(SNIPPETS[p.dataset.snippet]); });
+
+  /* ---------- board helpers ---------- */
+  const parse = s => Array.from({ length: 9 }, (_, r) => Array.from({ length: 9 }, (_, c) => +s[r * 9 + c]));
+  const fmt = n => n.toLocaleString("en-US");
+  const rc = (r, c) => `R${r + 1}C${c + 1}`;
+  function firstEmpty(g) {
+    for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) if (g[r][c] === 0) return [r, c];
+    return null;
+  }
+  function countEmpty(g) { let n = 0; for (const row of g) for (const v of row) if (v === 0) n++; return n; }
+  function clash(g, r, c, d) {
+    for (let i = 0; i < 9; i++) if (g[r][i] === d) return { where: "row " + (r + 1), at: [r, i] };
+    for (let i = 0; i < 9; i++) if (g[i][c] === d) return { where: "column " + (c + 1), at: [i, c] };
+    const br = 3 * Math.floor(r / 3), bc = 3 * Math.floor(c / 3);
+    for (let i = br; i < br + 3; i++) for (let j = bc; j < bc + 3; j++)
+      if (g[i][j] === d) return { where: "box " + (br + bc / 3 + 1), at: [i, j] };
+    return null;
+  }
+  function makeCells(boardEl) {
+    const cells = [];
+    for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) {
+      const d = document.createElement("div");
+      d.className = "cell" + (c === 2 || c === 5 ? " br" : "") + (r === 2 || r === 5 ? " bb" : "") + (c === 8 ? " er" : "") + (r === 8 ? " eb" : "");
+      d.dataset.base = d.className;
+      boardEl.appendChild(d);
+      cells.push(d);
+    }
+    return cells;
+  }
+
+  /* ---------- hero board ---------- */
+  (() => {
+    const cells = makeCells(document.getElementById("heroBoard"));
+    const giv = PUZZLES.classic.grid;
+    cells.forEach((el, i) => {
+      el.textContent = SOLVED_CLASSIC[i];
+      el.className = el.dataset.base + (giv[i] !== "0" ? " given" : " fill");
+    });
+  })();
+
+  /* ---------- generators that mirror the python, line by line ----------
+     Each `yield` is one visible step. State lives in `st` so turbo speed allocates nothing per step. */
+  function set(st, line, kind, cell, num, x) { st.line = line; st.kind = kind; st.cell = cell; st.num = num; st.clash = x || null; }
+
+  function* solveGen(g, st, depth) {
+    st.calls++;
+    const f = { depth, r: -1, c: -1, num: 0 };
+    st.stack.push(f);
+    if (depth > st.maxDepth) st.maxDepth = depth;
+    set(st, 2, "call", null, 0); yield;
+    const cell = firstEmpty(g);
+    st.empty = countEmpty(g);
+    set(st, 3, "scan", null, 0); yield;
+    set(st, 4, "check", null, 0); yield;
+    if (!cell) { st.solved = true; set(st, 5, "solved", null, 0); yield; st.stack.pop(); return true; }
+    const [r, c] = cell; f.r = r; f.c = c;
+    set(st, 6, "pick", cell, 0); yield;
+    for (let num = 1; num <= 9; num++) {
+      f.num = num;
+      set(st, 7, "try", cell, num); yield;
+      const x = clash(g, r, c, num);
+      set(st, 8, x ? "clash" : "fits", cell, num, x); yield;
+      if (!x) {
+        g[r][c] = num;
+        set(st, 9, "place", cell, num); yield;
+        set(st, 10, "recurse", cell, num); yield;
+        if (yield* solveGen(g, st, depth + 1)) {
+          set(st, 11, "ret-true", cell, num); yield;
+          st.stack.pop(); return true;
+        }
+        g[r][c] = 0; st.backtracks++;
+        set(st, 12, "undo", cell, num); yield;
+      }
+    }
+    f.num = 0;
+    set(st, 13, "fail", cell, 0); yield;
+    st.stack.pop(); return false;
+  }
+
+  function* countGen(g, st, depth, limit) {
+    st.calls++;
+    const f = { depth, r: -1, c: -1, num: 0, limit, count: 0 };
+    st.stack.push(f);
+    if (depth > st.maxDepth) st.maxDepth = depth;
+    const cell = firstEmpty(g);
+    st.empty = countEmpty(g);
+    set(st, 2, "scan", null, 0); yield;
+    set(st, 3, "check", null, 0); yield;
+    if (!cell) {
+      st.found.push(g.map(row => row.join("")).join(""));
+      set(st, 4, "found", null, 0); yield;
+      st.stack.pop(); return 1;
+    }
+    const [r, c] = cell; f.r = r; f.c = c;
+    set(st, 5, "pick", cell, 0); yield;
+    set(st, 6, "zero", cell, 0); yield;
+    for (let d = 1; d <= 9; d++) {
+      f.num = d;
+      set(st, 7, "try", cell, d); yield;
+      const x = clash(g, r, c, d);
+      set(st, 8, x ? "clash" : "fits", cell, d, x); yield;
+      if (x) continue;
+      g[r][c] = d;
+      set(st, 9, "place", cell, d); yield;
+      st.lastAdd = yield* countGen(g, st, depth + 1, limit - f.count);
+      f.count += st.lastAdd; st.curCount = f.count; st.curLimit = limit;
+      set(st, 10, "add", cell, d); yield;
+      g[r][c] = 0; st.backtracks++;
+      set(st, 11, "undo", cell, d); yield;
+      st.curCount = f.count; st.curLimit = limit;
+      set(st, 12, "cmp", cell, d); yield;
+      if (f.count >= limit) { set(st, 13, "break", cell, d); yield; break; }
+    }
+    f.num = 0; st.curCount = f.count;
+    set(st, 14, "ret-count", cell, 0); yield;
+    st.stack.pop(); return f.count;
+  }
+
+  /* ---------- narration ---------- */
+  function narrate(st, mode) {
+    const cell = st.cell ? rc(st.cell[0], st.cell[1]) : "";
+    switch (st.kind) {
+      case "ready": return ["Ready", mode === "solve"
+        ? "Press Play to start, or Step to go one line at a time. Bold digits are the puzzle's clues."
+        : "Press Play. The search keeps going after the first solution and stops when it has found 2."];
+      case "call": return ["Call #" + fmt(st.calls), `backtrack_solve starts at depth ${st.stack.length}.`];
+      case "scan": return ["Scan", `empty_cells() walks all 81 cells: ${st.empty} still empty.`];
+      case "check": return ["Check", st.empty ? "There are gaps left, so keep going." : "No gaps left."];
+      case "solved": return ["Solved", "No empty cells remain. True travels back up through every open call.", "good"];
+      case "found": return ["Solution #" + st.found.length, "A full grid. This call returns 1 to its parent and the search carries on.", "good"];
+      case "pick": return ["Pick", `First empty cell is ${cell} (r=${st.cell[0]}, c=${st.cell[1]}).`];
+      case "zero": return ["Count", `This level has found 0 solutions so far.`];
+      case "try": return ["Try", `Try ${st.num} in ${cell}.`];
+      case "clash": return ["Rejected", `${st.num} is already in ${st.clash.where} at ${rc(st.clash.at[0], st.clash.at[1])}. Skip it.`, "bad"];
+      case "fits": return ["Accepted", `${st.num} doesn't clash with its row, column or box.`, "good"];
+      case "place": return ["Place", `Write ${st.num} into ${cell}${mode === "count" ? " and recurse with limit − count." : "."}`];
+      case "recurse": return ["Recurse", `Call backtrack_solve again for the next gap (depth ${st.stack.length + 1}).`];
+      case "ret-true": return ["Return True", `The board below ${cell} is solved. Pass True up.`, "good"];
+      case "undo": return ["Backtrack", `Erase ${cell} and try the next digit.`, mode === "solve" ? "bad" : ""];
+      case "fail": return ["Dead end", `No digit fits ${cell}. Return False so the caller tries its next digit.`, "bad"];
+      case "add": return ["Add", `The branch under ${cell}=${st.num} returned ${st.lastAdd}. count is now ${st.curCount}.`, st.lastAdd ? "good" : ""];
+      case "cmp": return ["Compare", `count (${st.curCount}) >= limit (${st.curLimit})? ${st.curCount >= st.curLimit ? "Yes." : "No, keep searching."}`];
+      case "break": return ["Stop", `Limit reached. Break out of the loop.`, "good"];
+      case "ret-count": return ["Return", `This level returns count = ${st.curCount}.`];
+      case "done": {
+        if (mode === "solve") return st.result
+          ? ["Finished", `Solved in ${fmt(st.calls)} recursive calls with ${fmt(st.backtracks)} undos.`, "good"]
+          : ["Finished", "No solution exists.", "bad"];
+        const n = st.result;
+        const label = n === 0 ? "NO SOLUTION" : n === 1 ? "UNIQUE SOLUTION" : "MULTIPLE SOLUTIONS";
+        return ["count_solutions() = " + n, `${label}. The search used ${fmt(st.calls)} calls${n === 1 ? " and had to check every branch to rule out a second solution" : ""}.`, n === 1 || n === 2 ? "good" : "bad"];
+      }
+    }
+    return ["", ""];
+  }
+
+  /* ---------- visualizer ---------- */
+  const SPEEDS = [
+    { label: "1 step/s", ms: 1000 }, { label: "3 steps/s", ms: 330 }, { label: "8 steps/s", ms: 125 },
+    { label: "25 steps/s", ms: 40 }, { label: "60 steps/s", spf: 1 }, { label: "×10", spf: 10 },
+    { label: "×100", spf: 100 }, { label: "×1,000", spf: 1000 }, { label: "×10,000", spf: 10000 }, { label: "Turbo", budget: 14 }
+  ];
+
+  class Viz {
+    constructor(root, opts) {
+      this.o = opts; this.root = root; this.playing = false;
+      const id = opts.id;
+      root.innerHTML = `
+        <div class="viz">
+          <div class="viz-bar">
+            <div class="grp"><label for="${id}-p">Puzzle</label>
+              <select id="${id}-p">${opts.puzzles.map(k => `<option value="${k}">${PUZZLES[k].label}</option>`).join("")}</select></div>
+            <div class="grp">
+              <button class="btn primary" data-a="play" type="button">Play</button>
+              <button class="btn" data-a="step" type="button">Step</button>
+              <button class="btn" data-a="finish" type="button">Skip to end</button>
+              <button class="btn" data-a="reset" type="button">Reset</button>
+            </div>
+            <span class="spacer"></span>
+            <div class="grp"><label for="${id}-s">Speed</label>
+              <input id="${id}-s" type="range" min="0" max="${SPEEDS.length - 1}" value="${opts.speed}">
+              <span class="speed-label"></span></div>
+          </div>
+          <div class="viz-body">
+            <div class="viz-left">
+              <div class="board"></div>
+              <div class="legend">
+                <span><i style="background:var(--ink)"></i>clue</span>
+                <span><i style="background:var(--accent)"></i>placed by solver</span>
+                <span><i style="background:var(--cur)"></i>current cell</span>
+                <span><i style="background:var(--clash-soft);box-shadow:inset 0 0 0 1.5px var(--clash)"></i>clashing digit</span>
+              </div>
+              <div class="stats"></div>
+              ${opts.mode === "count" ? `<div class="found"><div class="stack-h" style="border:none;background:none;padding:0"><span>Solutions found</span><span class="flim"></span></div><div class="found-row"></div></div>` : ""}
+            </div>
+            <div class="viz-right">
+              <div class="narr"><span class="step"></span><span class="txt"></span></div>
+              <div class="code-head"><span>${opts.file}</span><span class="cur-line"></span></div>
+              <pre class="code">${codeHTML(opts.code)}</pre>
+              <div class="stack"><div class="stack-h"><span>Call stack (deepest first)</span><span class="sdepth"></span></div><div class="frames"></div></div>
+            </div>
+          </div>
+        </div>`;
+      const q = s => root.querySelector(s);
+      this.sel = q("select"); this.speedEl = q("input[type=range]"); this.speedLabel = q(".speed-label");
+      this.boardEl = q(".board"); this.cells = makeCells(this.boardEl);
+      this.lines = [...root.querySelectorAll(".code .ln")];
+      this.statsEl = q(".stats"); this.narrEl = q(".narr"); this.stepEl = q(".narr .step"); this.txtEl = q(".narr .txt");
+      this.framesEl = q(".frames"); this.sdepth = q(".sdepth"); this.curLine = q(".cur-line");
+      this.foundEl = q(".found-row"); this.flim = q(".flim");
+      this.playBtn = q('[data-a="play"]'); this.stepBtn = q('[data-a="step"]'); this.finishBtn = q('[data-a="finish"]');
+      root.querySelector(".viz-bar").addEventListener("click", e => {
+        const a = e.target.closest("[data-a]")?.dataset.a;
+        if (a === "play") this.toggle();
+        else if (a === "step") { this.pause(); this.advance(1); this.render(); }
+        else if (a === "finish") { this.speedEl.value = SPEEDS.length - 1; this.updSpeed(); if (!this.playing) this.toggle(); }
+        else if (a === "reset") this.reset();
+      });
+      this.sel.addEventListener("change", () => this.reset());
+      this.speedEl.addEventListener("input", () => this.updSpeed());
+      this.updSpeed();
+      this.reset();
+    }
+    updSpeed() { this.speed = SPEEDS[+this.speedEl.value]; this.speedLabel.textContent = this.speed.label; }
+    reset() {
+      this.pause();
+      const p = PUZZLES[this.sel.value];
+      this.givens = p.grid;
+      this.grid = parse(p.grid);
+      this.st = { calls: 0, backtracks: 0, maxDepth: 0, stack: [], found: [], line: -1, kind: "ready", cell: null, num: 0, clash: null, empty: countEmpty(this.grid), done: false, result: null, solved: false, steps: 0 };
+      this.gen = this.o.mode === "solve" ? solveGen(this.grid, this.st, 1) : countGen(this.grid, this.st, 1, 2);
+      this.lastFoundN = -1;
+      this.render();
+    }
+    advance(n) {
+      const st = this.st;
+      for (let i = 0; i < n && !st.done; i++) {
+        const r = this.gen.next();
+        st.steps++;
+        if (r.done) { st.done = true; st.result = r.value; st.kind = "done"; st.cell = null; st.line = -1; }
+      }
+      if (st.done) this.pause();
+    }
+    toggle() { this.playing ? this.pause() : this.play(); }
+    play() {
+      if (this.st.done) this.reset();
+      this.playing = true; this.playBtn.textContent = "Pause";
+      let acc = 0, last = performance.now();
+      const tick = now => {
+        if (!this.playing) return;
+        const sp = this.speed;
+        if (sp.budget) { const t0 = performance.now(); while (!this.st.done && performance.now() - t0 < sp.budget) this.advance(400); }
+        else if (sp.spf) this.advance(sp.spf);
+        else { acc += now - last; if (acc >= sp.ms) { acc = 0; this.advance(1); } }
+        last = now;
+        this.render();
+        if (this.playing) this.raf = requestAnimationFrame(tick);
+      };
+      this.raf = requestAnimationFrame(tick);
+    }
+    pause() {
+      this.playing = false; cancelAnimationFrame(this.raf);
+      if (this.playBtn) this.playBtn.textContent = this.st && this.st.done ? "Replay" : "Play";
+    }
+    render() {
+      const st = this.st, g = this.grid, giv = this.givens, mode = this.o.mode;
+      const cur = st.cell, showPeers = cur && (st.kind === "try" || st.kind === "clash" || st.kind === "fits");
+      const br = cur ? 3 * Math.floor(cur[0] / 3) : 0, bc = cur ? 3 * Math.floor(cur[1] / 3) : 0;
+      for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) {
+        const i = r * 9 + c, el = this.cells[i];
+        let cls = el.dataset.base, txt = g[r][c] ? String(g[r][c]) : "";
+        if (giv[i] !== "0") cls += " given";
+        const isCur = cur && cur[0] === r && cur[1] === c;
+        if (showPeers && !isCur && (r === cur[0] || c === cur[1] || (r >= br && r < br + 3 && c >= bc && c < bc + 3))) cls += " peer";
+        if (isCur) {
+          cls += " cur";
+          if ((st.kind === "try" || st.kind === "clash" || st.kind === "fits") && !g[r][c]) { txt = String(st.num); cls += " try"; }
+          if (st.kind === "fail") cls += " fail";
+          if (st.kind === "fits" || st.kind === "place") cls += " ok";
+        }
+        if (st.kind === "clash" && st.clash && st.clash.at[0] === r && st.clash.at[1] === c) cls += " clash";
+        if (el.className !== cls) el.className = cls;
+        if (el.textContent !== txt) el.textContent = txt;
+      }
+      this.boardEl.classList.toggle("solved", (mode === "solve" && st.solved) || (mode === "count" && st.done && st.result > 0));
+
+      this.lines.forEach((l, i) => l.classList.toggle("on", i === st.line));
+      this.curLine.textContent = st.line >= 0 ? `line ${st.line + 1}` : "";
+
+      const [step, txt, tone] = narrate(st, mode);
+      this.stepEl.textContent = step; this.txtEl.textContent = txt;
+      this.narrEl.className = "narr" + (tone ? " " + tone : "");
+
+      const stats = mode === "solve"
+        ? [["Recursive calls", fmt(st.calls), true], ["Depth", st.stack.length], ["Max depth", st.maxDepth], ["Undos", fmt(st.backtracks)]]
+        : [["Calls", fmt(st.calls), true], ["Depth", st.stack.length], ["Found", `${st.found.length} / 2`], ["Undos", fmt(st.backtracks)]];
+      this.statsEl.innerHTML = stats.map(([k, v, big]) => `<div class="stat${big ? " big" : ""}"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
+
+      const fr = st.stack, show = 7, out = [];
+      for (let k = fr.length - 1; k >= Math.max(0, fr.length - show); k--) {
+        const f = fr[k];
+        const where = f.r >= 0 ? rc(f.r, f.c) : "scanning";
+        const extra = mode === "count" ? ` · limit ${f.limit} · count ${f.count}` : "";
+        out.push(`<div class="frame"><span class="d">#${f.depth}</span><span>${where}${extra}</span><span class="t">${f.num ? "trying " + f.num : ""}</span></div>`);
+      }
+      if (fr.length > show) out.push(`<div class="frame more">… ${fr.length - show} more calls below, back to depth 1</div>`);
+      if (!fr.length) out.push(`<div class="frame more">${st.done ? "All calls have returned." : "No calls yet."}</div>`);
+      this.framesEl.innerHTML = out.join("");
+      this.sdepth.textContent = `${fr.length} open`;
+
+      if (mode === "count" && this.lastFoundN !== st.found.length) {
+        this.lastFoundN = st.found.length;
+        this.flim.textContent = "limit = 2";
+        const minis = st.found.map(s => `<div class="mini" aria-label="Solution">${[...s].map((d, i) => `<span${giv[i] !== "0" ? ' class="g"' : ""}>${d}</span>`).join("")}</div>`);
+        while (minis.length < 2) minis.push(`<div class="mini-empty">${minis.length === 0 ? "first solution" : "second solution"} appears here</div>`);
+        this.foundEl.innerHTML = minis.join("");
+      }
+      this.stepBtn.disabled = st.done;
+      this.finishBtn.disabled = st.done;
+      if (!this.playing) this.playBtn.textContent = st.done ? "Replay" : "Play";
+    }
+  }
+
+  new Viz(document.getElementById("vizSolve"), { id: "vs", mode: "solve", code: SOLVE_CODE, file: "solver.py · Solver.backtrack_solve", puzzles: ["classic", "hard"], speed: 3 });
+  new Viz(document.getElementById("vizCount"), { id: "vc", mode: "count", code: COUNT_CODE, file: "solver.py · Solver.backtrack_count", puzzles: ["multi", "classic"], speed: 6 });
+})();
+</script>
+
+</body></html>
